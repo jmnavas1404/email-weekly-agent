@@ -48,3 +48,6 @@ Thumbs.db
 # ─── Miscellaneous personal folders ──────────────────────────────────────────
 alexa/
 assistent-all-permises/
+
+# ─── Weekly Hub: informes generados por scripts/build_site.py ───
+site/reports/

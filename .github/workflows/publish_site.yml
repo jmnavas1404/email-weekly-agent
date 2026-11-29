@@ -1,0 +1,66 @@
+name: 🌐 Publicar Weekly Hub (GitHub Pages)
+
+# No re-ejecuta ningún agente: toma el último published/latest.html de cada repo y publica el panel.
+# Los tres agentes corren el sábado 10:00 (Berlín); el panel se actualiza una hora después, a las 11:00.
+on:
+  schedule:
+    - cron: '0 9 * * 6'
+    - cron: '0 10 * * 6'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/**']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ⏰ Comprobar sábado 11:00 (Europa/Berlín)
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "$(TZ=Europe/Berlin date +%u%H)" = "611" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+        with: { path: email-agent }
+
+      # Requiere el secret HUB_PAT (token con permiso de lectura de contenido en estos repos).
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+        with: { repository: jmnavas1404/investment-agent, token: '${{ secrets.HUB_PAT }}', path: investment-research-agent }
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+        with: { repository: jmnavas1404/wok-searcher-agent, token: '${{ secrets.HUB_PAT }}', path: searching-work-agent }
+
+      - name: 🧱 Construir sitio
+        if: steps.gate.outputs.go == 'true'
+        run: python email-agent/scripts/build_site.py
+
+      - uses: actions/configure-pages@v5
+        if: steps.gate.outputs.go == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.go == 'true'
+        with: { path: email-agent/site }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

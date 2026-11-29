@@ -100,6 +100,11 @@ def run_weekly_report(force: bool = False):
         date_str=date_str
     )
 
+    # Copia pública del último informe para el panel web (site/). No se re-ejecuta nada: el panel solo lee este archivo.
+    published = config.BASE_DIR / "published"
+    published.mkdir(exist_ok=True)
+    (published / "latest.html").write_text(html_content, encoding="utf-8")
+
     recipient = config.REPORT_RECIPIENT_EMAIL if config.REPORT_RECIPIENT_EMAIL else gmail_service.get_user_email()
     gmail_service.send_report_email(
         recipient_email=recipient,
