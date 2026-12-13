@@ -51,3 +51,6 @@ assistent-all-permises/
 
 # ─── Weekly Hub: informes generados por scripts/build_site.py ───
 site/reports/
+
+# Informes con datos personales: nunca en el repo público
+published/*.html

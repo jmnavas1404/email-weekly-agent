@@ -1,19 +1,8 @@
 name: 🌐 Publicar Weekly Hub (GitHub Pages)
 
-# No re-ejecuta ningún agente: toma el último published/latest.html de cada repo y publica el panel.
-# Los tres agentes corren el sábado 10:00 (Berlín); el panel se actualiza una hora después, a las 11:00.
+# Solo manual: el repo y la web son públicos y los informes contienen datos personales.
 on:
-  schedule:
-    - cron: '0 11 * * 6'
-      timezone: 'Europe/Berlin'
-  # GitHub puede retrasar los cron varias horas: publicar también en cuanto termine el reporte.
-  workflow_run:
-    workflows: ['📊 Reporte Semanal de Correos & Tareas']
-    types: [completed]
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['site/**', 'scripts/**']
 
 permissions:
   contents: read
@@ -29,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: main, path: email-agent }
+        with: { path: email-agent }
 
       # Requiere el secret HUB_PAT (token con permiso de lectura de contenido en estos repos).
       - uses: actions/checkout@v4
