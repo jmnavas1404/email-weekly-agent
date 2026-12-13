@@ -2,9 +2,8 @@ name: 📊 Reporte Semanal de Correos & Tareas
 
 on:
   schedule:
-    # Sábado 08:00 y 09:00 UTC = 10:00 Berlín en verano o invierno; el paso 'gate' deja pasar solo la hora correcta.
-    - cron: '0 8 * * 6'
-    - cron: '0 9 * * 6'
+    - cron: '0 10 * * 6'
+      timezone: 'Europe/Berlin'
   workflow_dispatch: # Permite ejecutar el flujo manualmente desde la interfaz de GitHub
 
 # Evita ejecuciones simultáneas que podrían enviar el mismo reporte dos veces.
@@ -20,34 +19,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: ⏰ Comprobar sábado 10:00 (Europa/Berlín)
-        id: gate
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(TZ=Europe/Berlin date +%u%H)" = "610" ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "go=false" >> "$GITHUB_OUTPUT"; echo "Fuera de hora (no es sábado 10:00 Berlín); se omite."
-          fi
-
       - name: 📥 Clonar repositorio
-        if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
 
       - name: 🐍 Configurar Python 3.12
-        if: steps.gate.outputs.go == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: 'pip'
 
       - name: 📦 Instalar dependencias
-        if: steps.gate.outputs.go == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: 🔐 Configurar variables y credenciales
-        if: steps.gate.outputs.go == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
@@ -92,7 +78,6 @@ jobs:
           "
 
       - name: 🚀 Ejecutar Agente Semanal y Enviar Reporte
-        if: steps.gate.outputs.go == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_GENAI_USE_VERTEXAI: "false"
@@ -100,7 +85,6 @@ jobs:
           python agent.py run
 
       - name: 💾 Guardar último informe para el panel web
-        if: steps.gate.outputs.go == 'true'
         run: |
           git config user.name 'email-agent[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
