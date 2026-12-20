@@ -2,7 +2,7 @@ name: 📊 Reporte Semanal de Correos & Tareas
 
 on:
   schedule:
-    - cron: '0 10 * * 6'
+    - cron: '0 10 * * 5'
       timezone: 'Europe/Berlin'
   workflow_dispatch: # Permite ejecutar el flujo manualmente desde la interfaz de GitHub
 
@@ -63,7 +63,7 @@ jobs:
               # Sin GEMINI_MODEL fijo: se usa la cascada de config.GEMINI_MODEL_OPTIONS
               # (gemini-2.5-flash fue retirado por Google y devolvía 404).
               f.write('USER_TIMEZONE=Europe/Berlin\n')
-              f.write('REPORT_DAY=saturday\n')
+              f.write('REPORT_DAY=friday\n')
               f.write('REPORT_HOUR=10\n')
               f.write('REPORT_MINUTE=0\n')
               f.write('DAYS_BACK=7\n')
