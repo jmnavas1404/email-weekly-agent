@@ -1,7 +1,9 @@
 import unittest
+from unittest import mock
 
+import config
 from agent import render_report_html
-from services.ai_analyzer import AIAnalyzer
+from services.ai_analyzer import AIAnalyzer, EmailAnalysis, EmailTriage
 
 
 class AIAnalyzerTests(unittest.TestCase):
@@ -45,7 +47,7 @@ class AIAnalyzerTests(unittest.TestCase):
                 "calendar_events": [],
             },
         ])
-        analyzer._generate_json = lambda _prompt: next(responses)
+        analyzer._generate_json = lambda _prompt, schema: schema.model_validate(next(responses))
 
         report = analyzer.analyze_emails(self.emails)
 
@@ -70,11 +72,59 @@ class AIAnalyzerTests(unittest.TestCase):
                 "calendar_events": [],
             },
         ])
-        analyzer._generate_json = lambda _prompt: next(responses)
+        analyzer._generate_json = lambda _prompt, schema: schema.model_validate(next(responses))
 
         report = analyzer.analyze_emails(self.emails)
 
         self.assertEqual(report["todo_list"][0]["email_link"], "")
+
+    def test_bad_items_are_dropped_not_fatal(self):
+        analysis = EmailAnalysis.model_validate({
+            "summary_overview": "Resumen.",
+            "todo_list": [
+                {"priority": "urgent", "task": "x" * 900, "context": "c"},
+                {"priority": "HIGH", "task": ""},
+            ],
+            "calendar_events": [
+                {"title": "Reunión", "date": "mañana", "time": "10:00", "duration_minutes": 60},
+                {"title": "Demo", "date": "2026-12-22", "time": "09:30", "duration_minutes": 600},
+            ],
+        })
+        self.assertEqual(len(analysis.todo_list), 1)
+        self.assertEqual(analysis.todo_list[0].priority, "MEDIUM")
+        self.assertEqual(len(analysis.todo_list[0].task), 500)
+        self.assertEqual([e.title for e in analysis.calendar_events], ["Demo"])
+        self.assertEqual(analysis.calendar_events[0].duration_minutes, 480)
+
+    def test_cascade_skips_retired_and_overloaded_models(self):
+        analyzer = AIAnalyzer()
+        analyzer.api_key = "test-key"
+        analyzer.model = "retired"
+        calls = []
+
+        def fake_post(url, **_kwargs):
+            model = url.split("/models/")[1].split(":")[0]
+            calls.append(model)
+            response = mock.Mock()
+            if model == "retired":
+                response.status_code = 404
+            elif model == config.GEMINI_MODEL_OPTIONS[0]:
+                response.status_code = 503
+            elif model == config.GEMINI_MODEL_OPTIONS[1]:
+                response.status_code = 200
+                response.json.return_value = {"candidates": [{"content": {"parts": [{"text": "no es json"}]}}]}
+            else:
+                response.status_code = 200
+                response.json.return_value = {"candidates": [{"content": {"parts": [{"text": '{"important_email_ids": ["a"]}'}]}}]}
+            return response
+
+        with mock.patch("services.ai_analyzer.requests.post", side_effect=fake_post), \
+                mock.patch("services.ai_analyzer.time.sleep"):
+            result = analyzer._generate_json("prompt", EmailTriage)
+
+        self.assertEqual(result.important_email_ids, ["a"])
+        self.assertEqual(calls.count("retired"), 1)
+        self.assertEqual(calls[-1], config.GEMINI_MODEL_OPTIONS[2])
 
     def test_report_escapes_generated_html(self):
         html = render_report_html("<img src=x onerror=alert(1)>", [], [], "19/09/2026")

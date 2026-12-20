@@ -18,7 +18,10 @@ GEMINI_MODEL_OPTIONS = [
 
 # Configuración de Inteligencia Artificial
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", GEMINI_MODEL_OPTIONS[0])
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "").strip() or GEMINI_MODEL_OPTIONS[0]
+# Límite por llamada y reintentos por modelo antes de pasar al siguiente de la cascada
+GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "120"))
+GEMINI_ATTEMPTS_PER_MODEL = int(os.getenv("GEMINI_ATTEMPTS_PER_MODEL", "2"))
 
 # Configuración Horaria y Programación Semanal
 USER_TIMEZONE = os.getenv("USER_TIMEZONE", "America/Bogota")

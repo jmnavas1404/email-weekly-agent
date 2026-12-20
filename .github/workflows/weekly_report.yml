@@ -17,13 +17,14 @@ permissions:
 jobs:
   weekly-report:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: 📥 Clonar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: 🐍 Configurar Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -59,9 +60,8 @@ jobs:
 
           with open('.env', 'w', encoding='utf-8') as f:
               f.write(f'GEMINI_API_KEY={gemini_key}\n')
-              # Modelo principal; si no está disponible, ai_analyzer.py intentará
-              # los demás de GEMINI_MODEL_OPTIONS en cascada automáticamente.
-              f.write('GEMINI_MODEL=gemini-2.5-flash\n')
+              # Sin GEMINI_MODEL fijo: se usa la cascada de config.GEMINI_MODEL_OPTIONS
+              # (gemini-2.5-flash fue retirado por Google y devolvía 404).
               f.write('USER_TIMEZONE=Europe/Berlin\n')
               f.write('REPORT_DAY=saturday\n')
               f.write('REPORT_HOUR=10\n')
@@ -82,4 +82,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_GENAI_USE_VERTEXAI: "false"
         run: |
-          python agent.py run
+          # Gemini a veces está saturado: si falla, espera 10 min y reintenta una vez.
+          # No hay riesgo de duplicado: agent.py omite el envío si el reporte de hoy ya está en Enviados.
+          python agent.py run || { echo "🔁 Primer intento fallido, reintentando en 10 minutos..."; sleep 600; python agent.py run; }
